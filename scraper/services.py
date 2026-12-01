@@ -10,7 +10,7 @@ DEFAULT_RUN_TIMES = "09:00,21:00"
 
 # Playwright / 対象サイト負荷対策のため、スクレイピングは同時に1本のみ
 scrape_lock = threading.Lock()
-job_state = {"running": False, "job": None, "started_at": None, "finished_at": None, "error": None, "error_code": None}
+job_state = {"running": False, "job": None, "started_at": None, "finished_at": None, "error": None, "error_code": None, "result": None}
 
 
 # --- Users ---
@@ -73,7 +73,8 @@ def _auth_expired(e):
 
 def run_user(user_code, player_name, max_pages=2, force_mode=False):
     try:
-        scrape_sf6(user_code, player_name, write_log, max_pages=max_pages, force_mode=force_mode)
+        count = scrape_sf6(user_code, player_name, write_log, max_pages=max_pages, force_mode=force_mode)
+        job_state["result"] = {"users": [{"user_code": user_code, "player_name": player_name, "new_battles": count}]}
     except AuthExpiredError as e:
         _auth_expired(e)
 
@@ -87,9 +88,12 @@ def run_all_users(max_pages=2, force_mode=False):
             write_log("⚠️ アクティブなユーザーが登録されていません。")
             return
         write_log(f"👥 計 {len(users)} 名の巡回を順次開始します。")
+        results = []
+        job_state["result"] = {"users": results}
         for i, u in enumerate(users):
             try:
-                scrape_sf6(u.user_code, u.player_name, write_log, max_pages=max_pages, force_mode=force_mode)
+                count = scrape_sf6(u.user_code, u.player_name, write_log, max_pages=max_pages, force_mode=force_mode)
+                results.append({"user_code": u.user_code, "player_name": u.player_name, "new_battles": count})
             except AuthExpiredError as e:
                 # 全員同じCookieなので続行しても全員失敗する
                 _auth_expired(e)
@@ -109,7 +113,7 @@ def start_job(name, func, *args, **kwargs):
         return False
 
     # スレッド開始前に状態を確定させ、直後のstatus確認で取りこぼさないようにする
-    job_state.update(running=True, job=name, started_at=time.time(), finished_at=None, error=None, error_code=None)
+    job_state.update(running=True, job=name, started_at=time.time(), finished_at=None, error=None, error_code=None, result=None)
 
     def _run():
         try:

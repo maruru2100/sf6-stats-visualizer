@@ -181,7 +181,8 @@ def _ensure_logged_in(page):
 
 
 def scrape_sf6(user_code, player_name, write_log_func, max_pages=5, force_mode=False):
-    if not user_code: return False
+    """1ユーザー分のスクレイピング。成功時は新規保存した戦績の件数、失敗時は None を返す"""
+    if not user_code: return None
 
     play_url = f"https://www.streetfighter.com/6/buckler/ja-jp/profile/{user_code}/play"
     log_url = f"https://www.streetfighter.com/6/buckler/ja-jp/profile/{user_code}/battlelog/rank#profile_nav"
@@ -276,10 +277,10 @@ def scrape_sf6(user_code, player_name, write_log_func, max_pages=5, force_mode=F
                     else: break
 
             write_log_func(f"🏁 完了。合計新規戦績: {new_count}件")
-            return True
+            return new_count
         except AuthExpiredError:
             raise
         except Exception as e:
             write_log_func(f"💥 エラー: {e}")
-            return False
+            return None
         finally: browser.close()

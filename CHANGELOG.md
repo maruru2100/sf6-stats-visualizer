@@ -9,6 +9,9 @@
 
 ## [Unreleased]
 
+### Added
+- Discord bot の `/scan_all` / `/scan_user` の完了報告に、ユーザー別の新規保存件数を表示するようにした (Issue #46)。あわせてスクレイパー API の `GET /scrape/status` のジョブ状態に `result`（ユーザー別の新規保存件数）を追加
+
 ## [0.1.0] - 2026-11-26
 
 初回リリースとして、現行 main の状態に付けるベースライン。
