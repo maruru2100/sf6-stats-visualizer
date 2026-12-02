@@ -104,7 +104,29 @@ def run_all_users(max_pages=2, force_mode=False):
                 time.sleep(wait_sec)
         write_log("✨ 全員の巡回が終了しました。")
     except Exception as e:
+        # 途中で打ち切った場合は正常終了と区別できるよう、ジョブのエラーとして残す
+        job_state["error"] = str(e)
         write_log(f"💥 全員実行中にエラーが発生しました: {e}")
+
+
+def _begin_job(name):
+    job_state.update(running=True, job=name, started_at=time.time(), finished_at=None, error=None, error_code=None, result=None)
+
+
+def _execute_job(func, *args, **kwargs):
+    try:
+        func(*args, **kwargs)
+    except Exception as e:
+        job_state["error"] = str(e)
+        write_log(f"💥 ジョブ実行エラー: {e}")
+    finally:
+        job_state.update(running=False, finished_at=time.time())
+
+
+def run_job_sync(name, func, *args, **kwargs):
+    """ジョブ状態を初期化して同期実行する (定期巡回用)。scrape_lock は呼び出し側で取得しておくこと"""
+    _begin_job(name)
+    _execute_job(func, *args, **kwargs)
 
 
 def start_job(name, func, *args, **kwargs):
@@ -113,16 +135,12 @@ def start_job(name, func, *args, **kwargs):
         return False
 
     # スレッド開始前に状態を確定させ、直後のstatus確認で取りこぼさないようにする
-    job_state.update(running=True, job=name, started_at=time.time(), finished_at=None, error=None, error_code=None, result=None)
+    _begin_job(name)
 
     def _run():
         try:
-            func(*args, **kwargs)
-        except Exception as e:
-            job_state["error"] = str(e)
-            write_log(f"💥 ジョブ実行エラー: {e}")
+            _execute_job(func, *args, **kwargs)
         finally:
-            job_state.update(running=False, finished_at=time.time())
             scrape_lock.release()
 
     threading.Thread(target=_run, name="ScrapeJob", daemon=True).start()
