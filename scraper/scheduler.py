@@ -34,7 +34,8 @@ def _loop(stop_event):
                 if not services.scrape_lock.acquire(timeout=3600):
                     break
                 try:
-                    services.run_all_users(max_pages=10)
+                    # 手動実行と同じくジョブ状態を初期化・記録し、/scrape/status に定期巡回の結果が正しく載るようにする
+                    services.run_job_sync("scheduled", services.run_all_users, max_pages=10)
                 finally:
                     services.scrape_lock.release()
                 break

@@ -141,6 +141,20 @@ async def _wait_scan_finished():
     return None
 
 
+def _format_result_lines(state):
+    """ジョブ結果から、ユーザー別の新規保存件数の行を作る。結果が無ければ空リスト"""
+    result = state.get("result") or {}
+    lines = []
+    for u in result.get("users") or []:
+        name = u.get("player_name") or u.get("user_code") or "?"
+        count = u.get("new_battles")
+        if count is None:
+            lines.append(f"・{name}: 取得できませんでした")
+        else:
+            lines.append(f"・{name}: {count}件")
+    return lines
+
+
 async def _start_scan(interaction: discord.Interaction, path: str, label: str, force: bool):
     # 結果は実行した本人にだけ表示する
     await interaction.response.defer(ephemeral=True)
@@ -165,6 +179,20 @@ async def _start_scan(interaction: discord.Interaction, path: str, label: str, f
         msg = f"❌ スキャン中にエラーが発生しました: {state['error']}"
     else:
         msg = f"✅ {label}のスキャンが完了しました。"
+        lines = _format_result_lines(state)
+        if lines:
+            body = "\n".join(lines)
+            # Discord の1メッセージ上限 (2000字) に収まるよう、長い場合は途中で省略する
+            if len(msg) + 1 + len(body) > 1900:
+                kept = []
+                total_len = len(msg) + 1
+                for line in lines:
+                    if total_len + len(line) + 1 > 1900:
+                        break
+                    kept.append(line)
+                    total_len += len(line) + 1
+                body = "\n".join(kept + [f"・ほか {len(lines) - len(kept)} 名（省略）"])
+            msg = msg + "\n" + body
     await interaction.followup.send(msg, ephemeral=True)
 
 

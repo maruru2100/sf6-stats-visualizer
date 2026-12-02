@@ -10,7 +10,7 @@ DEFAULT_RUN_TIMES = "09:00,21:00"
 
 # Playwright / 対象サイト負荷対策のため、スクレイピングは同時に1本のみ
 scrape_lock = threading.Lock()
-job_state = {"running": False, "job": None, "started_at": None, "finished_at": None, "error": None, "error_code": None}
+job_state = {"running": False, "job": None, "started_at": None, "finished_at": None, "error": None, "error_code": None, "result": None}
 
 
 # --- Users ---
@@ -73,7 +73,8 @@ def _auth_expired(e):
 
 def run_user(user_code, player_name, max_pages=2, force_mode=False):
     try:
-        scrape_sf6(user_code, player_name, write_log, max_pages=max_pages, force_mode=force_mode)
+        count = scrape_sf6(user_code, player_name, write_log, max_pages=max_pages, force_mode=force_mode)
+        job_state["result"] = {"users": [{"user_code": user_code, "player_name": player_name, "new_battles": count}]}
     except AuthExpiredError as e:
         _auth_expired(e)
 
@@ -87,9 +88,12 @@ def run_all_users(max_pages=2, force_mode=False):
             write_log("⚠️ アクティブなユーザーが登録されていません。")
             return
         write_log(f"👥 計 {len(users)} 名の巡回を順次開始します。")
+        results = []
+        job_state["result"] = {"users": results}
         for i, u in enumerate(users):
             try:
-                scrape_sf6(u.user_code, u.player_name, write_log, max_pages=max_pages, force_mode=force_mode)
+                count = scrape_sf6(u.user_code, u.player_name, write_log, max_pages=max_pages, force_mode=force_mode)
+                results.append({"user_code": u.user_code, "player_name": u.player_name, "new_battles": count})
             except AuthExpiredError as e:
                 # 全員同じCookieなので続行しても全員失敗する
                 _auth_expired(e)
@@ -100,7 +104,29 @@ def run_all_users(max_pages=2, force_mode=False):
                 time.sleep(wait_sec)
         write_log("✨ 全員の巡回が終了しました。")
     except Exception as e:
+        # 途中で打ち切った場合は正常終了と区別できるよう、ジョブのエラーとして残す
+        job_state["error"] = str(e)
         write_log(f"💥 全員実行中にエラーが発生しました: {e}")
+
+
+def _begin_job(name):
+    job_state.update(running=True, job=name, started_at=time.time(), finished_at=None, error=None, error_code=None, result=None)
+
+
+def _execute_job(func, *args, **kwargs):
+    try:
+        func(*args, **kwargs)
+    except Exception as e:
+        job_state["error"] = str(e)
+        write_log(f"💥 ジョブ実行エラー: {e}")
+    finally:
+        job_state.update(running=False, finished_at=time.time())
+
+
+def run_job_sync(name, func, *args, **kwargs):
+    """ジョブ状態を初期化して同期実行する (定期巡回用)。scrape_lock は呼び出し側で取得しておくこと"""
+    _begin_job(name)
+    _execute_job(func, *args, **kwargs)
 
 
 def start_job(name, func, *args, **kwargs):
@@ -109,16 +135,12 @@ def start_job(name, func, *args, **kwargs):
         return False
 
     # スレッド開始前に状態を確定させ、直後のstatus確認で取りこぼさないようにする
-    job_state.update(running=True, job=name, started_at=time.time(), finished_at=None, error=None, error_code=None)
+    _begin_job(name)
 
     def _run():
         try:
-            func(*args, **kwargs)
-        except Exception as e:
-            job_state["error"] = str(e)
-            write_log(f"💥 ジョブ実行エラー: {e}")
+            _execute_job(func, *args, **kwargs)
         finally:
-            job_state.update(running=False, finished_at=time.time())
             scrape_lock.release()
 
     threading.Thread(target=_run, name="ScrapeJob", daemon=True).start()
