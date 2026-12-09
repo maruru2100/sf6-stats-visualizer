@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from messages import MAX_MESSAGE_LEN, build_completion_message  # noqa: E402
+from messages import MAX_MESSAGE_LEN, fit_lines, build_completion_message  # noqa: E402
 
 
 def _state(users):
@@ -78,6 +78,21 @@ class TestBuildCompletionMessage(unittest.TestCase):
         # ヘッダー1行 + 残した行 + 省略行
         self.assertEqual(len(lines) - 2 + omitted, 300)
         self.assertGreater(omitted, 0)
+
+
+class TestFitLines(unittest.TestCase):
+    def test_all_lines_fit_returns_unchanged(self):
+        lines = ["aaaa", "bbbb"]
+        # 各行 + 改行1文字ぶんでちょうど収まる
+        self.assertEqual(fit_lines(lines, 10), lines)
+
+    def test_exceeding_by_one_drops_last_line_and_adds_omitted(self):
+        lines = ["aaaa", "bbbb"]
+        self.assertEqual(fit_lines(lines, 9), ["aaaa", "・ほか 1 名（省略）"])
+
+    def test_stops_at_first_line_that_does_not_fit(self):
+        lines = ["aa", "bbbbbbbbbb", "cc"]
+        self.assertEqual(fit_lines(lines, 6), ["aa", "・ほか 2 名（省略）"])
 
 
 if __name__ == "__main__":
