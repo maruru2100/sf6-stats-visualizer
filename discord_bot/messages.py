@@ -26,7 +26,7 @@ def format_result_lines(state):
     return lines
 
 
-def _fit_lines(lines, budget):
+def fit_lines(lines, budget):
     """行リストを budget 文字以内に収め、入りきらない分は「ほか N 名」で省略する。
 
     1行約15字のため上限に達するには120名超が必要で、巡回間の待ち時間と
@@ -61,5 +61,5 @@ def build_completion_message(label, state):
     body = "\n".join(lines)
     # 長い場合は途中で省略する
     if len(msg) + 1 + len(body) > MAX_MESSAGE_LEN:
-        body = "\n".join(_fit_lines(lines, MAX_MESSAGE_LEN - len(msg) - 1))
+        body = "\n".join(fit_lines(lines, MAX_MESSAGE_LEN - len(msg) - 1))
     return msg + "\n" + body
