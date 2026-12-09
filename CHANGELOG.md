@@ -14,7 +14,7 @@
 - Discord bot の `/scan_all` / `/scan_user` の完了報告に、ユーザー別の新規保存件数を表示するようにした (Issue #46)。あわせてスクレイパー API の `GET /scrape/status` のジョブ状態に `result`（ユーザー別の新規保存件数）を追加
 
 ### Changed
-- `GET /scrape/status` の Swagger 説明に `result`（ユーザー別の新規保存件数、`new_battles` が null のユーザーは取得失敗）の記載を追加 (Issue #50)
+- `GET /scrape/status` の Swagger 説明に `result`（ユーザー別の新規保存件数、`new_battles` が null のユーザーは取得失敗、巡回中は処理済み分まで逐次反映、結果なし・開始前失敗時は null）の記載を追加 (Issue #50)
 
 ### Fixed
 - 定期巡回の実行状態が `GET /scrape/status` の `job` / `started_at` / `finished_at` / `error` / `result` に反映されず、前回の手動ジョブの値が残っていたのを修正。定期巡回も手動実行と同じジョブ状態の初期化・記録を通るようにした (Issue #46)
