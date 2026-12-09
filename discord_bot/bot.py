@@ -160,6 +160,24 @@ def _format_result_lines(state):
     return lines
 
 
+def _fit_lines(lines, budget):
+    """行リストを budget 文字以内に収め、入りきらない分は「ほか N 名」で省略する。
+
+    1行約15字のため上限に達するには120名超が必要で、巡回間の待ち時間と
+    ポーリング上限 (14分) を考えると通常は到達しない。あくまで保険の処理。
+    """
+    kept = []
+    total = 0
+    for line in lines:
+        if total + len(line) + 1 > budget:
+            break
+        kept.append(line)
+        total += len(line) + 1
+    if len(kept) < len(lines):
+        kept.append(f"・ほか {len(lines) - len(kept)} 名（省略）")
+    return kept
+
+
 def _build_completion_message(label, state):
     """スキャン完了メッセージを組み立てる。
 
@@ -172,20 +190,13 @@ def _build_completion_message(label, state):
     else:
         msg = f"✅ {label}のスキャンが完了しました。"
     lines = _format_result_lines(state)
-    if lines:
-        body = "\n".join(lines)
-        # Discord の1メッセージ上限 (2000字) に収まるよう、長い場合は途中で省略する
-        if len(msg) + 1 + len(body) > 1900:
-            kept = []
-            total_len = len(msg) + 1
-            for line in lines:
-                if total_len + len(line) + 1 > 1900:
-                    break
-                kept.append(line)
-                total_len += len(line) + 1
-            body = "\n".join(kept + [f"・ほか {len(lines) - len(kept)} 名（省略）"])
-        msg = msg + "\n" + body
-    return msg
+    if not lines:
+        return msg
+    body = "\n".join(lines)
+    # Discord の1メッセージ上限 (2000字) に収まるよう、長い場合は途中で省略する
+    if len(msg) + 1 + len(body) > 1900:
+        body = "\n".join(_fit_lines(lines, 1900 - len(msg) - 1))
+    return msg + "\n" + body
 
 
 async def _start_scan(interaction: discord.Interaction, path: str, label: str, force: bool):

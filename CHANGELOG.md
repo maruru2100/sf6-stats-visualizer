@@ -13,6 +13,9 @@
 - 移行ツールにマージ（差分挿入）機能 `merge.py` を追加。別システムのバックアップ zip から、既存データを優先して無い分だけを取り込める（Issue #44）
 - Discord bot の `/scan_all` / `/scan_user` の完了報告に、ユーザー別の新規保存件数を表示するようにした (Issue #46)。あわせてスクレイパー API の `GET /scrape/status` のジョブ状態に `result`（ユーザー別の新規保存件数）を追加
 
+### Changed
+- Discord bot の完了報告の省略ロジック (2000字制限対策) を `_fit_lines` に切り出して整理。表示内容・省略の境界は従来と同一 (Issue #49)
+
 ### Fixed
 - Discord bot のスキャン完了報告で、全ユーザーの戦績取得に失敗した場合は ✅ ではなく ⚠️ で「取得できませんでした」と表示するようにした (Issue #48)
 - 定期巡回の実行状態が `GET /scrape/status` の `job` / `started_at` / `finished_at` / `error` / `result` に反映されず、前回の手動ジョブの値が残っていたのを修正。定期巡回も手動実行と同じジョブ状態の初期化・記録を通るようにした (Issue #46)
