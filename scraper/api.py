@@ -159,7 +159,10 @@ def scrape_all(body: ScrapeIn = ScrapeIn()):
 
 @app.get("/scrape/status", dependencies=protected, tags=["スクレイピング"], summary="実行状況の取得",
          description="`running` で実行中か分かります（定期巡回中も true）。失敗時は `error` / `error_code` を返し、"
-                     "`auth_expired` は Cookie 切れを意味します。")
+                     "`auth_expired` は Cookie 切れを意味します。"
+                     "完了後は `result.users` にユーザー別の新規保存件数（`new_battles`）が実行順に入ります"
+                     "（`new_battles` が null のユーザーは取得失敗です）。"
+                     "対象が0名だった場合は `result` が `{\"users\": []}`、まだ結果がない場合は null です。")
 def scrape_status():
     # 定期巡回もロックを保持するため、ロック状態を実行中の根拠にする
     state = dict(services.job_state)
