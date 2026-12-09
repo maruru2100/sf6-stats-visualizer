@@ -85,6 +85,8 @@ def run_all_users(max_pages=2, force_mode=False):
         with engine.connect() as conn:
             users = conn.execute(text("SELECT user_code, player_name FROM target_users WHERE is_active = TRUE")).fetchall()
         if not users:
+            # 「対象0名だった」ことを「結果なし (None)」と区別できるようにする
+            job_state["result"] = {"users": []}
             write_log("⚠️ アクティブなユーザーが登録されていません。")
             return
         write_log(f"👥 計 {len(users)} 名の巡回を順次開始します。")
