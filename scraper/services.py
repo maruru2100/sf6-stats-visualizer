@@ -185,4 +185,3 @@ def update_feature_request(req_id, status, admin_comment):
         res = conn.execute(text("UPDATE feature_requests SET status=:s, admin_comment=:c WHERE id=:id"),
                            {"s": status, "c": admin_comment, "id": req_id})
     return res.rowcount
-

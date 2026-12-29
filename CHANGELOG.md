@@ -44,4 +44,3 @@
 
 [Unreleased]: https://github.com/maruru2100/sf6-stats-visualizer/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/maruru2100/sf6-stats-visualizer/releases/tag/v0.1.0
-

@@ -255,4 +255,3 @@ def patch_request(req_id: int, body: RequestPatch):
     if services.update_feature_request(req_id, body.status, body.admin_comment) == 0:
         raise HTTPException(404, "Not found")
     return {"id": req_id, "status": body.status}
-

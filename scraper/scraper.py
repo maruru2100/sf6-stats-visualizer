@@ -83,7 +83,13 @@ def update_public_url(write_log_func):
     return _fetch_quick_tunnel_url(write_log_func)
 
 def scrape_performance_data(page, user_id, player_name, write_log_func):
-    """【実績】タブから詳細統計を取得・保存。プロフィールページとして描画できていれば True"""
+    """【実績】タブから詳細統計を取得・保存。
+
+    戻り値はプロフィールページとして描画できていたか (実績タブが見つかったか)。
+    タブが見つかった後の統計取得・保存エラーはログに残すだけで True を返す
+    (ページ自体は正常に表示できており、認証切れ等の共通要因ではないため)。
+    """
+    profile_ok = False
     try:
         write_log_func(f"📊 統計解析開始 (ID: {user_id} / {player_name})")
         
@@ -101,6 +107,7 @@ def scrape_performance_data(page, user_id, player_name, write_log_func):
             page.screenshot(path=fname)
             write_log_func(f"⚠️ '実績'ボタンが見つかりません。スクショを保存しました: {fname}")
             return False
+        profile_ok = True
 
         stats = page.evaluate("""
             () => {
@@ -169,10 +176,9 @@ def scrape_performance_data(page, user_id, player_name, write_log_func):
             """), {**stats, "uid": user_id, "pname": player_name})
             conn.commit()
         write_log_func("✅ 統計データ保存完了")
-        return True
     except Exception as e:
         write_log_func(f"⚠️ 統計取得エラー: {e}")
-        return False
+    return profile_ok
 
 class AuthExpiredError(Exception):
     """Cookie(認証セッション)切れでログイン画面に飛ばされた"""
@@ -302,4 +308,3 @@ def scrape_sf6(user_code, player_name, write_log_func, max_pages=5, force_mode=F
             write_log_func(f"💥 エラー: {e}")
             return None
         finally: browser.close()
-

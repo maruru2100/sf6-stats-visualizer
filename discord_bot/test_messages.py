@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from messages import MAX_MESSAGE_LEN, fit_lines, build_completion_message  # noqa: E402
+from messages import MAX_MESSAGE_LEN, MAX_SKIPPED_LINE_LEN, fit_lines, build_completion_message  # noqa: E402
 
 
 def _state(users):
@@ -117,6 +117,37 @@ class TestAbortedMessage(unittest.TestCase):
         self.assertIn("・A: 取得できませんでした", msg)
         self.assertIn("未実行: B、C", msg)
 
+    def test_skipped_line_is_truncated_by_length(self):
+        # 名前が長くても行全体が上限内に収まり、入りきらない分は「ほか N 名」になる
+        skipped = [f"PLAYER_{i:02d}_" + "x" * 30 for i in range(20)]
+        state = {
+            "error_code": "first_user_failed",
+            "result": {
+                "users": [_user("A", None)],
+                "aborted": {"reason": "first_user_failed", "skipped_users": skipped},
+            },
+        }
+        msg = build_completion_message("全ユーザー", state)
+        line = next(l for l in msg.split("\n") if l.startswith("未実行: "))
+        self.assertLessEqual(len(line), MAX_SKIPPED_LINE_LEN + len(" ほか99名"))
+        self.assertIn(skipped[0], line)
+        self.assertNotIn(skipped[-1], line)
+        shown = sum(1 for s in skipped if s in line)
+        self.assertIn(f"ほか{len(skipped) - shown}名", line)
+
+    def test_skipped_line_short_list_is_not_truncated(self):
+        skipped = [f"U{i}" for i in range(12)]
+        state = {
+            "error_code": "first_user_failed",
+            "result": {
+                "users": [_user("A", None)],
+                "aborted": {"reason": "first_user_failed", "skipped_users": skipped},
+            },
+        }
+        msg = build_completion_message("全ユーザー", state)
+        self.assertIn("未実行: " + "、".join(skipped), msg)
+        self.assertNotIn("ほか", msg)
+
 
 class TestFitLines(unittest.TestCase):
     def test_all_lines_fit_returns_unchanged(self):
@@ -135,4 +166,3 @@ class TestFitLines(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

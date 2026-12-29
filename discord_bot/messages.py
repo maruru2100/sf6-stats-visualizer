@@ -44,16 +44,31 @@ def fit_lines(lines, budget):
     return kept
 
 
+# 未実行ユーザー行の上限文字数。結果行 (fit_lines) とは別枠で、この行だけで本文を埋め尽くさないようにする
+MAX_SKIPPED_LINE_LEN = 200
+
+
 def _skipped_line(state):
-    """中断時に未実行ユーザーの行を作る。中断していなければ None"""
+    """中断時に未実行ユーザーの行を作る。中断していなければ None。
+
+    長すぎる場合は入りきる人数まで名前を並べ、残りは「ほか N 名」で省略する。
+    """
     aborted = (state.get("result") or {}).get("aborted") or {}
     skipped = aborted.get("skipped_users") or []
     if not skipped:
         return None
-    names = "、".join(skipped)
-    if len(names) > 200:
-        names = "、".join(skipped[:10]) + f" ほか{len(skipped) - 10}名"
-    return f"未実行: {names}"
+    prefix = "未実行: "
+    shown = []
+    for name in skipped:
+        candidate = "、".join(shown + [name])
+        if len(prefix) + len(candidate) > MAX_SKIPPED_LINE_LEN:
+            break
+        shown.append(name)
+    names = "、".join(shown)
+    if len(shown) < len(skipped):
+        rest = f"ほか{len(skipped) - len(shown)}名"
+        names = f"{names} {rest}" if names else rest
+    return prefix + names
 
 
 def build_completion_message(label, state):
@@ -90,4 +105,3 @@ def build_completion_message(label, state):
     if len(msg) + 1 + len(body) > MAX_MESSAGE_LEN:
         body = "\n".join(fit_lines(lines, MAX_MESSAGE_LEN - len(msg) - 1))
     return msg + "\n" + body
-
