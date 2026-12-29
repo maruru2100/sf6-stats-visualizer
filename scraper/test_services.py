@@ -91,7 +91,25 @@ class TestRunAllUsersAbort(unittest.TestCase):
         self.assertEqual(services.job_state["error_code"], "auth_expired")
         aborted = services.job_state["result"]["aborted"]
         self.assertEqual(aborted["reason"], "auth_expired")
-        self.assertEqual(aborted["skipped_users"], ["B", "C"])
+        # 認証切れを検出した B は「取得失敗」として結果に残し、未実行は C のみ
+        self.assertEqual(
+            services.job_state["result"]["users"],
+            [
+                {"user_code": "1", "player_name": "A", "new_battles": 3},
+                {"user_code": "2", "player_name": "B", "new_battles": None},
+            ],
+        )
+        self.assertEqual(aborted["skipped_users"], ["C"])
+
+    def test_auth_expired_on_first_user(self):
+        m = self._run([AuthExpiredError("expired"), 5, 2])
+        self.assertEqual(m.call_count, 1)
+        self.assertEqual(services.job_state["error_code"], "auth_expired")
+        self.assertEqual(
+            services.job_state["result"]["users"],
+            [{"user_code": "1", "player_name": "A", "new_battles": None}],
+        )
+        self.assertEqual(services.job_state["result"]["aborted"]["skipped_users"], ["B", "C"])
 
     def test_all_success(self):
         m = self._run([0, 5, 2])
