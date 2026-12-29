@@ -99,6 +99,19 @@ def run_all_users(max_pages=2, force_mode=False):
             except AuthExpiredError as e:
                 # 全員同じCookieなので続行しても全員失敗する
                 _auth_expired(e)
+                job_state["result"]["aborted"] = {
+                    "reason": "auth_expired",
+                    "skipped_users": [x.player_name for x in users[i:]],
+                }
+                return
+            if count is None and i == 0 and len(users) > 1:
+                # 1人目から失敗する場合は認証切れ等の共通要因が濃厚なので、残りを中断する
+                job_state["error_code"] = "first_user_failed"
+                job_state["result"]["aborted"] = {
+                    "reason": "first_user_failed",
+                    "skipped_users": [x.player_name for x in users[1:]],
+                }
+                write_log(f"⛔ 1人目 ({u.player_name}) の取得に失敗したため、残り {len(users) - 1} 名の巡回を中断します。")
                 return
             if i < len(users) - 1:
                 wait_sec = random.randint(15, 30)
@@ -170,3 +183,4 @@ def update_feature_request(req_id, status, admin_comment):
         res = conn.execute(text("UPDATE feature_requests SET status=:s, admin_comment=:c WHERE id=:id"),
                            {"s": status, "c": admin_comment, "id": req_id})
     return res.rowcount
+

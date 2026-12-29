@@ -18,6 +18,7 @@
 - Discord bot の完了報告の省略ロジック (2000字制限対策) を `fit_lines` に切り出して整理。表示内容・省略の境界は従来と同一 (Issue #49)
 
 ### Fixed
+- 全ユーザースキャンで、1人目の取得に失敗したら残りを中断し、理由と未実行ユーザーを Discord メッセージで知らせるようにした。あわせて、認証切れでプロフィールページが描画できていない場合を「新規0件」ではなく取得失敗として判定するようにした (Issue #56)
 - 全ユーザー巡回でアクティブユーザーが0件の場合も、ジョブ状態の `result` に `{"users": []}` が入るようにした。「対象0名」と「結果なし」を区別できるようにするため (Issue #51)
 - Discord bot のスキャン完了報告で、全ユーザーの戦績取得に失敗した場合は ✅ ではなく ⚠️ で「取得できませんでした」と表示するようにした (Issue #48)
 - 定期巡回の実行状態が `GET /scrape/status` の `job` / `started_at` / `finished_at` / `error` / `result` に反映されず、前回の手動ジョブの値が残っていたのを修正。定期巡回も手動実行と同じジョブ状態の初期化・記録を通るようにした (Issue #46)
@@ -43,3 +44,4 @@
 
 [Unreleased]: https://github.com/maruru2100/sf6-stats-visualizer/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/maruru2100/sf6-stats-visualizer/releases/tag/v0.1.0
+

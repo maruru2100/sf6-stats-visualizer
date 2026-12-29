@@ -80,6 +80,44 @@ class TestBuildCompletionMessage(unittest.TestCase):
         self.assertGreater(omitted, 0)
 
 
+class TestAbortedMessage(unittest.TestCase):
+    def test_auth_expired_without_abort_keeps_legacy_message(self):
+        # 単体スキャン等、中断情報が無い認証切れは従来文面のまま
+        state = {"error_code": "auth_expired", "result": None}
+        msg = build_completion_message("ユーザー `X`", state)
+        self.assertEqual(
+            msg,
+            "🔒 認証セッション(Cookie)が切れているため、戦績を取得できませんでした。\n"
+            "管理者に認証の更新(Cookie再取得)を依頼してください。",
+        )
+
+    def test_auth_expired_abort_shows_completed_and_skipped(self):
+        state = {
+            "error_code": "auth_expired",
+            "result": {
+                "users": [_user("A", 3)],
+                "aborted": {"reason": "auth_expired", "skipped_users": ["B", "C"]},
+            },
+        }
+        msg = build_completion_message("全ユーザー", state)
+        self.assertTrue(msg.startswith("🔒 認証セッション(Cookie)が切れているため、全ユーザーのスキャンを中断しました。"))
+        self.assertIn("・A: 3件", msg)
+        self.assertIn("未実行: B、C", msg)
+
+    def test_first_user_failed_abort(self):
+        state = {
+            "error_code": "first_user_failed",
+            "result": {
+                "users": [_user("A", None)],
+                "aborted": {"reason": "first_user_failed", "skipped_users": ["B", "C"]},
+            },
+        }
+        msg = build_completion_message("全ユーザー", state)
+        self.assertTrue(msg.startswith("⚠️ 1人目の取得に失敗したため、残り2名のスキャンを中断しました。"))
+        self.assertIn("・A: 取得できませんでした", msg)
+        self.assertIn("未実行: B、C", msg)
+
+
 class TestFitLines(unittest.TestCase):
     def test_all_lines_fit_returns_unchanged(self):
         lines = ["aaaa", "bbbb"]
@@ -97,3 +135,4 @@ class TestFitLines(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

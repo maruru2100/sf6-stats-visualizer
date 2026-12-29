@@ -44,18 +44,45 @@ def fit_lines(lines, budget):
     return kept
 
 
+def _skipped_line(state):
+    """中断時に未実行ユーザーの行を作る。中断していなければ None"""
+    aborted = (state.get("result") or {}).get("aborted") or {}
+    skipped = aborted.get("skipped_users") or []
+    if not skipped:
+        return None
+    names = "、".join(skipped)
+    if len(names) > 200:
+        names = "、".join(skipped[:10]) + f" ほか{len(skipped) - 10}名"
+    return f"未実行: {names}"
+
+
 def build_completion_message(label, state):
     """スキャン完了メッセージを組み立てる。
 
     全ユーザーの取得に失敗した (new_battles が全員 None) 場合は、
     ✅ ではなく ⚠️ にして「完了したが取得できなかった」ことを伝える。
+    認証切れ・1人目失敗で中断した場合は、中断理由と未実行ユーザーを示す。
     """
     users = result_users(state)
-    if users and all(u.get("new_battles") is None for u in users):
+    aborted = (state.get("result") or {}).get("aborted") or {}
+    if state.get("error_code") == "auth_expired":
+        msg = ("🔒 認証セッション(Cookie)が切れているため、戦績を取得できませんでした。\n"
+               "管理者に認証の更新(Cookie再取得)を依頼してください。")
+        if aborted:
+            msg = f"🔒 認証セッション(Cookie)が切れているため、{label}のスキャンを中断しました。\n" \
+                  "管理者に認証の更新(Cookie再取得)を依頼してください。"
+    elif aborted.get("reason") == "first_user_failed":
+        skipped = aborted.get("skipped_users") or []
+        msg = (f"⚠️ 1人目の取得に失敗したため、残り{len(skipped)}名のスキャンを中断しました。\n"
+               "認証セッション(Cookie)切れ等の共通要因の可能性があります。")
+    elif users and all(u.get("new_battles") is None for u in users):
         msg = f"⚠️ {label}のスキャンは完了しましたが、戦績を取得できませんでした。"
     else:
         msg = f"✅ {label}のスキャンが完了しました。"
     lines = format_result_lines(state)
+    skipped_line = _skipped_line(state)
+    if skipped_line:
+        lines = lines + [skipped_line]
     if not lines:
         return msg
     body = "\n".join(lines)
@@ -63,3 +90,4 @@ def build_completion_message(label, state):
     if len(msg) + 1 + len(body) > MAX_MESSAGE_LEN:
         body = "\n".join(fit_lines(lines, MAX_MESSAGE_LEN - len(msg) - 1))
     return msg + "\n" + body
+
