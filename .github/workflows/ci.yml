@@ -1,5 +1,5 @@
 # 軽量CI (Issue #36)
-# やること: 移行ツール / Discord bot メッセージの単体テスト / 全Pythonファイルの構文チェック / compose検証
+# やること: 移行ツール / Discord bot メッセージ / スクレイパー巡回ロジックの単体テスト / 全Pythonファイルの構文チェック / compose検証
 # やらないこと: Dockerイメージのビルド、Flywayの実DB適用 (重いので別件)
 name: CI
 
@@ -47,6 +47,9 @@ jobs:
 
       - name: Discord bot message unit tests
         run: python discord_bot/test_messages.py
+
+      - name: Scraper services unit tests
+        run: python scraper/test_services.py
 
       - name: Syntax check (compileall)
         run: python -m compileall -q scraper frontend discord_bot tools

@@ -97,8 +97,23 @@ def run_all_users(max_pages=2, force_mode=False):
                 count = scrape_sf6(u.user_code, u.player_name, write_log, max_pages=max_pages, force_mode=force_mode)
                 results.append({"user_code": u.user_code, "player_name": u.player_name, "new_battles": count})
             except AuthExpiredError as e:
-                # 全員同じCookieなので続行しても全員失敗する
+                # 全員同じCookieなので続行しても全員失敗する。
+                # 認証切れを検出したユーザー自身は「取得失敗」として記録し、未実行はその次以降とする
                 _auth_expired(e)
+                results.append({"user_code": u.user_code, "player_name": u.player_name, "new_battles": None})
+                job_state["result"]["aborted"] = {
+                    "reason": "auth_expired",
+                    "skipped_users": [x.player_name for x in users[i + 1:]],
+                }
+                return
+            if count is None and i == 0 and len(users) > 1:
+                # 1人目から失敗する場合は認証切れ等の共通要因が濃厚なので、残りを中断する
+                job_state["error_code"] = "first_user_failed"
+                job_state["result"]["aborted"] = {
+                    "reason": "first_user_failed",
+                    "skipped_users": [x.player_name for x in users[1:]],
+                }
+                write_log(f"⛔ 1人目 ({u.player_name}) の取得に失敗したため、残り {len(users) - 1} 名の巡回を中断します。")
                 return
             if i < len(users) - 1:
                 wait_sec = random.randint(15, 30)

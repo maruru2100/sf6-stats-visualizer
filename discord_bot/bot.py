@@ -160,9 +160,6 @@ async def _start_scan(interaction: discord.Interaction, path: str, label: str, f
     state = await _wait_scan_finished()
     if state is None:
         msg = "⏱ スキャンがまだ続いています。結果は管理画面のログで確認してください。"
-    elif state.get("error_code") == "auth_expired":
-        msg = ("🔒 認証セッション(Cookie)が切れているため、戦績を取得できませんでした。\n"
-               "管理者に認証の更新(Cookie再取得)を依頼してください。")
     elif state.get("error"):
         msg = f"❌ スキャン中にエラーが発生しました: {state['error']}"
     else:

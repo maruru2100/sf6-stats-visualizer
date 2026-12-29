@@ -83,7 +83,13 @@ def update_public_url(write_log_func):
     return _fetch_quick_tunnel_url(write_log_func)
 
 def scrape_performance_data(page, user_id, player_name, write_log_func):
-    """【実績】タブから詳細統計を取得・保存"""
+    """【実績】タブから詳細統計を取得・保存。
+
+    戻り値はプロフィールページとして描画できていたか (実績タブが見つかったか)。
+    タブが見つかった後の統計取得・保存エラーはログに残すだけで True を返す
+    (ページ自体は正常に表示できており、認証切れ等の共通要因ではないため)。
+    """
+    profile_ok = False
     try:
         write_log_func(f"📊 統計解析開始 (ID: {user_id} / {player_name})")
         
@@ -100,7 +106,8 @@ def scrape_performance_data(page, user_id, player_name, write_log_func):
             fname = f"error_{user_id}_{timestamp}.png"
             page.screenshot(path=fname)
             write_log_func(f"⚠️ '実績'ボタンが見つかりません。スクショを保存しました: {fname}")
-            return
+            return False
+        profile_ok = True
 
         stats = page.evaluate("""
             () => {
@@ -169,7 +176,9 @@ def scrape_performance_data(page, user_id, player_name, write_log_func):
             """), {**stats, "uid": user_id, "pname": player_name})
             conn.commit()
         write_log_func("✅ 統計データ保存完了")
-    except Exception as e: write_log_func(f"⚠️ 統計取得エラー: {e}")
+    except Exception as e:
+        write_log_func(f"⚠️ 統計取得エラー: {e}")
+    return profile_ok
 
 class AuthExpiredError(Exception):
     """Cookie(認証セッション)切れでログイン画面に飛ばされた"""
@@ -178,6 +187,15 @@ class AuthExpiredError(Exception):
 def _ensure_logged_in(page):
     if "login" in page.url.lower():
         raise AuthExpiredError(f"ログイン画面へリダイレクトされました: {page.url}")
+    # リダイレクトされず、ログインへの導線だけが表示されるケースもある
+    try:
+        login_ui = page.locator("a:has-text('ログイン'), button:has-text('ログイン')").first
+        if login_ui.is_visible():
+            raise AuthExpiredError(f"ログイン画面が表示されています: {page.url}")
+    except AuthExpiredError:
+        raise
+    except Exception:
+        pass
 
 
 def scrape_sf6(user_code, player_name, write_log_func, max_pages=5, force_mode=False):
@@ -207,7 +225,7 @@ def scrape_sf6(user_code, player_name, write_log_func, max_pages=5, force_mode=F
             page.evaluate("() => { document.querySelectorAll('#CybotCookiebotDialog, [class*=\"praise_\"]').forEach(el => el.remove()); }")
             
             # --- パフォーマンスデータ取得（既存維持） ---
-            scrape_performance_data(page, user_code, player_name, write_log_func)
+            profile_ok = scrape_performance_data(page, user_code, player_name, write_log_func)
 
             page.goto(log_url, wait_until="networkidle", timeout=60000)
             time.sleep(5)
@@ -242,6 +260,12 @@ def scrape_sf6(user_code, player_name, write_log_func, max_pages=5, force_mode=F
                     return results;
                 }""")
                 
+                if current_p == 1 and not p_data and not profile_ok:
+                    # 実績タブも戦績リストも無い = プロフィールとして描画できていない。
+                    # 「新規0件」ではなく取得失敗として扱う (認証切れ・ページ変更の可能性)
+                    write_log_func("⚠️ 戦績リストが空で、プロフィールページも確認できませんでした。取得失敗として扱います。")
+                    return None
+
                 new_in_page = 0
                 if p_data:
                     with engine.connect() as conn:
